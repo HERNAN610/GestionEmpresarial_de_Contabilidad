@@ -1,0 +1,31 @@
+<script setup>
+defineProps({
+  columns: { type: Array, default: () => [] },
+  rows: { type: Array, default: () => [] },
+  emptyMessage: { type: String, default: 'No hay registros para mostrar.' },
+})
+</script>
+
+<template>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th v-for="column in columns" :key="column.key">{{ column.label }}</th><slot name="header" /></tr></thead>
+      <tbody>
+        <tr v-for="(row, index) in rows" :key="row.id ?? index">
+          <td v-for="column in columns" :key="column.key">{{ row[column.key] ?? '—' }}</td>
+          <slot name="row" :row="row" />
+        </tr>
+        <tr v-if="rows.length === 0"><td class="empty" :colspan="Math.max(columns.length, 1)">{{ emptyMessage }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</template>
+
+<style scoped>
+.table-wrap { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 12px; background: white; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: 13px 15px; border-bottom: 1px solid var(--color-border); white-space: nowrap; }
+th { color: var(--color-muted); background: #fafbfe; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+tbody tr:last-child td { border-bottom: 0; }
+.empty { padding: 28px; color: var(--color-muted); text-align: center; }
+</style>

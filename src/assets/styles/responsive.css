@@ -1,0 +1,15 @@
+@media (max-width: 900px) {
+  .dashboard-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .dashboard-stats {
+    grid-template-columns: 1fr !important;
+  }
+
+  .page-heading {
+    font-size: 1.4rem;
+  }
+}

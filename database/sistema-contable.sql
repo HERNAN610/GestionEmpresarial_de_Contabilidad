@@ -1,0 +1,2 @@
+-- Punto de partida para el esquema de base de datos.
+-- Añade aquí las tablas, restricciones e índices cuando se defina el modelo.
