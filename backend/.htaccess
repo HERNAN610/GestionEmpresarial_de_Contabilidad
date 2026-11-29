@@ -1,0 +1,9 @@
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    RewriteRule (^|/)\. - [F,END,NC]
+    RewriteRule ^(app|routes|storage)(/|$) - [F,END,NC]
+    RewriteRule ^public(?:/|$) public/index.php [END,QSA]
+</IfModule>

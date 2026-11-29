@@ -17,7 +17,7 @@ defineEmits(['update:modelValue'])
 
 <style scoped>
 .modal-backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: rgba(15, 25, 45, .45); }
-.modal { width: min(560px, 100%); padding: 22px; }
+.modal { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow-y: auto; padding: 22px; }
 .modal__header, .modal__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .modal__header h2 { margin: 0; font-size: 1.15rem; }
 .modal__header button { border: 0; background: none; font-size: 1.6rem; }
