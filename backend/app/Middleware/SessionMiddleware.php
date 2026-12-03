@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace App\Middleware;
 
+use RuntimeException;
+
 final class SessionMiddleware
 {
     public static function start(): void
@@ -26,5 +28,70 @@ final class SessionMiddleware
         ]);
 
         session_start();
+    }
+
+    public static function regenerateId(): bool
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            throw new RuntimeException('La sesión no está iniciada.');
+        }
+
+        return session_regenerate_id(true);
+    }
+
+    public static function csrfToken(): string
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            throw new RuntimeException('La sesión no está iniciada.');
+        }
+
+        if (!isset($_SESSION['_csrf_token']) || !is_string($_SESSION['_csrf_token'])) {
+            return self::rotateCsrfToken();
+        }
+
+        return $_SESSION['_csrf_token'];
+    }
+
+    public static function rotateCsrfToken(): string
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            throw new RuntimeException('La sesión no está iniciada.');
+        }
+
+        $_SESSION['_csrf_token'] = bin2hex(random_bytes(32));
+        return $_SESSION['_csrf_token'];
+    }
+
+    public static function validateCsrfToken(string $token): bool
+    {
+        if (
+            session_status() !== PHP_SESSION_ACTIVE
+            || !isset($_SESSION['_csrf_token'])
+            || !is_string($_SESSION['_csrf_token'])
+            || strlen($token) !== 64
+        ) {
+            return false;
+        }
+
+        return hash_equals($_SESSION['_csrf_token'], $token);
+    }
+
+    public static function destroy(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            return;
+        }
+
+        $_SESSION = [];
+        $cookie = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires' => time() - 42000,
+            'path' => $cookie['path'],
+            'domain' => $cookie['domain'],
+            'secure' => $cookie['secure'],
+            'httponly' => $cookie['httponly'],
+            'samesite' => $cookie['samesite'] ?? 'Lax',
+        ]);
+        session_destroy();
     }
 }

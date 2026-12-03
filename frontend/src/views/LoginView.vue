@@ -1,24 +1,55 @@
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Boxes, LockKeyhole } from 'lucide-vue-next'
 import { useAuthStore } from '../stores/authStore'
 import AppInput from '../components/common/AppInput.vue'
 import AppButton from '../components/common/AppButton.vue'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const email = ref('')
 const password = ref('')
 const error = ref('')
 
-function submitLogin() {
+function postLoginDestination() {
+  const redirect = route.query.redirect
+  if (
+    typeof redirect === 'string'
+    && redirect.startsWith('/')
+    && !redirect.startsWith('//')
+    && !redirect.startsWith('/login')
+  ) {
+    return redirect
+  }
+  return { name: 'dashboard' }
+}
+
+async function submitLogin() {
+  if (authStore.isLoading) return
   if (!email.value || !password.value) {
     error.value = 'Ingresa tu correo y contraseña para continuar.'
     return
   }
-  authStore.signIn({ name: email.value.split('@')[0], email: email.value })
-  router.push('/')
+
+  error.value = ''
+  try {
+    await authStore.login(email.value.trim(), password.value)
+    password.value = ''
+    await router.replace(postLoginDestination())
+  } catch (requestError) {
+    password.value = ''
+    if (requestError?.status === 401) {
+      error.value = 'Correo o contraseña incorrectos, o cuenta inactiva.'
+    } else if (requestError?.status === 422) {
+      error.value = 'Revisa el formato del correo y la contraseña.'
+    } else if (requestError?.status === 403) {
+      error.value = 'No se pudo validar la solicitud. Inténtalo nuevamente.'
+    } else {
+      error.value = 'No se pudo iniciar sesión. Comprueba la conexión e inténtalo de nuevo.'
+    }
+  }
 }
 </script>
 
@@ -26,8 +57,10 @@ function submitLogin() {
   <main class="login-page"><section class="login-card surface-card">
     <div class="brand-mark"><Boxes :size="24" /></div>
     <h1>Bienvenido</h1><p class="muted">Ingresa a ContaGestión para continuar</p>
-    <form @submit.prevent="submitLogin"><AppInput v-model="email" label="Correo electrónico" type="email" placeholder="tu@empresa.com" /><AppInput v-model="password" label="Contraseña" type="password" placeholder="••••••••" /><p v-if="error" class="error" role="alert">{{ error }}</p><AppButton type="submit"><LockKeyhole :size="16" /> Iniciar sesión</AppButton></form>
-    <small>Inicio de sesión de demostración; conecta tu proveedor de identidad antes de producción.</small>
+    <p v-if="authStore.initializationError || route.query.authError === 'unavailable'" class="error" role="status">No se pudo verificar la sesión anterior. Puedes volver a intentarlo iniciando sesión.</p>
+    <p v-if="route.query.authError === 'logout'" class="error" role="status">No se pudo confirmar el cierre de sesión con el servidor. Vuelve a iniciar sesión cuando el servicio esté disponible.</p>
+    <form @submit.prevent="submitLogin"><AppInput v-model="email" label="Correo electrónico" type="email" placeholder="tu@empresa.com" /><AppInput v-model="password" label="Contraseña" type="password" placeholder="••••••••" /><p v-if="error" class="error" role="alert">{{ error }}</p><AppButton type="submit" :disabled="authStore.isLoading"><LockKeyhole :size="16" /> {{ authStore.isLoading ? 'Verificando…' : 'Iniciar sesión' }}</AppButton></form>
+    <small>Tu acceso se valida de forma segura.</small>
   </section></main>
 </template>
 

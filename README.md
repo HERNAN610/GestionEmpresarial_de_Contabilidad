@@ -12,7 +12,7 @@ PDO → MySQL. Las consultas SQL se mantienen en los Models.
 - `backend/app/Core/`: Router, Controller y respuestas JSON.
 - `backend/app/Controllers/`: controladores HTTP.
 - `backend/app/Models/`: acceso a datos.
-- `backend/app/Middleware/`: inicio seguro de sesiones PHP.
+- `backend/app/Middleware/`: sesiones PHP y autorización reutilizable.
 - `backend/app/Helpers/`: carga de variables de entorno y registro de errores.
 - `backend/routes/api.php`: rutas disponibles.
 - `backend/public/index.php`: punto de entrada y autoload nativo.
@@ -79,6 +79,43 @@ centralizado `frontend/src/services/api.js`; las cookies se envían con
 Las respuestas tienen el formato `{ "success": true, "message": "...",
 "data": { ... } }`. Las respuestas de error usan el mismo formato y códigos
 HTTP apropiados.
+
+### Autenticación PHP
+
+- `GET /api/auth/csrf` inicia/recupera la sesión y entrega un token CSRF.
+- `POST /api/auth/login` recibe JSON `{ "correo": "...", "password": "..." }`
+  y requiere el token en `X-CSRF-Token`.
+- `GET /api/auth/me` valida la sesión contra MySQL y devuelve el usuario,
+  permisos actuales, modo de acceso y token CSRF.
+- `POST /api/auth/logout` requiere sesión y `X-CSRF-Token`, invalida la sesión
+  y expira la cookie.
+
+El frontend usa `frontend/src/services/authService.js` para estas operaciones.
+`frontend/src/stores/authStore.js` conserva usuario, permisos y token CSRF solo
+en memoria; al iniciar, consulta `/api/auth/me` y no acepta una identidad de
+`localStorage`. El guard de Vue espera esa comprobación, y el Sidebar filtra
+sus enlaces con los permisos recibidos del servidor. La interfaz oculta los
+formularios de escritura en modo de solo lectura. El logout llama al endpoint
+PHP y limpia el estado del navegador.
+
+Las rutas de Empresas siguen sin autenticación en backend y no deben
+considerarse protegidas por estos controles de navegación. Su integración de
+autorización requiere una migración controlada posterior.
+
+La matriz de módulos está centralizada en
+`backend/app/Config/Permissions.php`. El rol Auditor tiene acceso de solo
+lectura a los módulos asignados; los controladores de cada módulo deben llamar
+a `AuthMiddleware::requireWriteAccess()` para proteger las operaciones que
+modifiquen datos. No se debe inferir la naturaleza de una operación únicamente
+por el método HTTP.
+
+El volcado SQL contiene hashes marcadores inválidos y esos registros no permiten
+autenticarse tal como están. Una cuenta local de prueba fue preparada fuera del
+volcado SQL; el hash y la contraseña no se incluyen en el repositorio. Para
+preparar otra cuenta, generar un hash con
+`password_hash($password, PASSWORD_DEFAULT)` mediante un flujo administrativo
+seguro y almacenarlo con una operación autorizada. No incluir contraseñas en
+comandos, logs ni respuestas JSON.
 
 ## Base de datos
 

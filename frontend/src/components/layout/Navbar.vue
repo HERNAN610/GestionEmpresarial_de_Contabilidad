@@ -1,8 +1,31 @@
 <script setup>
-import { Bell, ChevronDown, Menu, Search } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { Bell, ChevronDown, LogOut, Menu, Search } from 'lucide-vue-next'
 import { useAuthStore } from '../../stores/authStore'
 
+const router = useRouter()
 const authStore = useAuthStore()
+const logoutFailed = ref(false)
+const userName = computed(() => {
+  const fullName = [authStore.user?.nombres, authStore.user?.apellidos].filter(Boolean).join(' ')
+  return fullName || authStore.user?.correo || 'Usuario'
+})
+
+async function closeSession() {
+  if (authStore.isLoading) return
+
+  logoutFailed.value = false
+  try {
+    await authStore.logout()
+  } catch {
+    logoutFailed.value = true
+  }
+  await router.replace({
+    name: 'login',
+    ...(logoutFailed.value ? { query: { authError: 'logout' } } : {}),
+  })
+}
 </script>
 
 <template>
@@ -11,7 +34,10 @@ const authStore = useAuthStore()
     <div class="navbar__actions">
       <button class="icon-button" aria-label="Buscar"><Search :size="18" /></button>
       <button class="icon-button notification" aria-label="Notificaciones"><Bell :size="18" /><i /></button>
-      <div class="user"><span class="avatar">{{ (authStore.user?.name || 'Usuario').slice(0, 1).toUpperCase() }}</span><span class="user__name">{{ authStore.user?.name || 'Usuario' }}</span><ChevronDown :size="15" /></div>
+      <div class="user"><span class="avatar">{{ userName.slice(0, 1).toUpperCase() }}</span><span class="user__name">{{ userName }}</span><ChevronDown :size="15" /></div>
+      <button class="logout-button" type="button" aria-label="Cerrar sesión" :disabled="authStore.isLoading" @click="closeSession">
+        <LogOut :size="17" /><span>Cerrar sesión</span>
+      </button>
     </div>
   </header>
 </template>
@@ -25,6 +51,10 @@ const authStore = useAuthStore()
 .notification i { position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: #ef5c5c; }
 .user { display: flex; align-items: center; gap: 8px; font-size: .84rem; }
 .avatar { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; color: var(--color-primary); background: var(--color-primary-soft); font-weight: 700; }
+.logout-button { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 9px; padding: 9px 10px; color: #67738a; background: transparent; font-size: .82rem; }
+.logout-button:hover:not(:disabled) { color: var(--color-primary); background: #f2f4f8; }
+.logout-button:disabled { cursor: not-allowed; opacity: .55; }
 .mobile-menu { display: none; }
 @media (max-width: 760px) { .navbar { min-height: 62px; padding: 0 16px; } .navbar__title { font-size: .84rem; } .mobile-menu { display: grid; } .user__name, .user > svg { display: none; } .navbar__actions { gap: 6px; } }
+@media (max-width: 760px) { .logout-button { width: 36px; height: 36px; justify-content: center; padding: 0; } .logout-button span { display: none; } }
 </style>

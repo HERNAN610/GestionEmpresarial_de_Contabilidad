@@ -1,25 +1,28 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { Activity, BarChart3, Boxes, Building2, CreditCard, FileBarChart, HandCoins, LayoutDashboard, Package, ShoppingBag, ShoppingCart, Truck, Users, Wallet } from 'lucide-vue-next'
+import { useAuthStore } from '../../stores/authStore'
 
 const route = useRoute()
+const authStore = useAuthStore()
 const collapsed = ref(false)
 const links = [
-  { label: 'Dashboard', to: '/', icon: LayoutDashboard },
-  { label: 'Empresas', to: '/empresas', icon: Building2 },
-  { label: 'Usuarios', to: '/usuarios', icon: Users },
-  { label: 'Clientes', to: '/clientes', icon: HandCoins },
-  { label: 'Proveedores', to: '/proveedores', icon: Truck },
-  { label: 'Productos', to: '/productos', icon: Package },
-  { label: 'Compras', to: '/compras', icon: ShoppingCart },
-  { label: 'Ventas', to: '/ventas', icon: ShoppingBag },
-  { label: 'Movimientos', to: '/movimientos', icon: Activity },
-  { label: 'Cuentas por cobrar', to: '/cuentas-cobrar', icon: Wallet },
-  { label: 'Cuentas por pagar', to: '/cuentas-pagar', icon: CreditCard },
-  { label: 'Informes', to: '/informes', icon: FileBarChart },
-  { label: 'Estadísticas', to: '/estadisticas', icon: BarChart3 },
+  { label: 'Dashboard', to: '/', module: 'dashboard', icon: LayoutDashboard },
+  { label: 'Empresas', to: '/empresas', module: 'empresas', icon: Building2 },
+  { label: 'Usuarios', to: '/usuarios', module: 'usuarios', icon: Users },
+  { label: 'Clientes', to: '/clientes', module: 'clientes', icon: HandCoins },
+  { label: 'Proveedores', to: '/proveedores', module: 'proveedores', icon: Truck },
+  { label: 'Productos', to: '/productos', module: 'productos', icon: Package },
+  { label: 'Compras', to: '/compras', module: 'compras', icon: ShoppingCart },
+  { label: 'Ventas', to: '/ventas', module: 'ventas', icon: ShoppingBag },
+  { label: 'Movimientos', to: '/movimientos', module: 'movimientos', icon: Activity },
+  { label: 'Cuentas por cobrar', to: '/cuentas-cobrar', module: 'cuentas_cobrar', icon: Wallet },
+  { label: 'Cuentas por pagar', to: '/cuentas-pagar', module: 'cuentas_pagar', icon: CreditCard },
+  { label: 'Informes', to: '/informes', module: 'informes', icon: FileBarChart },
+  { label: 'Estadísticas', to: '/estadisticas', module: 'estadisticas', icon: BarChart3 },
 ]
+const visibleLinks = computed(() => links.filter((item) => authStore.hasModuleAccess(item.module)))
 </script>
 
 <template>
@@ -27,7 +30,7 @@ const links = [
     <div class="brand"><span class="brand__mark"><Boxes :size="21" /></span><span v-if="!collapsed">ContaGestión</span></div>
     <div class="menu-caption" v-if="!collapsed">MENÚ PRINCIPAL</div>
     <nav>
-      <RouterLink v-for="item in links" :key="item.to" :to="item.to" class="nav-link" :class="{ 'nav-link--active': route.path === item.to }" :title="collapsed ? item.label : undefined">
+      <RouterLink v-for="item in visibleLinks" :key="item.to" :to="item.to" class="nav-link" :class="{ 'nav-link--active': route.path === item.to }" :title="collapsed ? item.label : undefined">
         <component :is="item.icon" :size="18" /><span v-if="!collapsed">{{ item.label }}</span>
       </RouterLink>
     </nav>

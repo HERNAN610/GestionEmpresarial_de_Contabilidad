@@ -9,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, headers = {} } = {}) {
   const normalizedPath = String(path).replace(/^\/+/, '')
   const response = await fetch(`${API_BASE_URL}/${normalizedPath}`, {
     method,
@@ -17,6 +17,7 @@ async function request(path, { method = 'GET', body } = {}) {
     headers: {
       Accept: 'application/json',
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...headers,
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
@@ -39,17 +40,17 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 export const api = {
-  get(path) {
-    return request(path)
+  get(path, options) {
+    return request(path, options)
   },
-  post(path, body) {
-    return request(path, { method: 'POST', body })
+  post(path, body, options = {}) {
+    return request(path, { ...options, method: 'POST', body })
   },
-  put(path, body) {
-    return request(path, { method: 'PUT', body })
+  put(path, body, options = {}) {
+    return request(path, { ...options, method: 'PUT', body })
   },
-  delete(path, body) {
-    return request(path, { method: 'DELETE', body })
+  delete(path, body, options = {}) {
+    return request(path, { ...options, method: 'DELETE', body })
   },
 }
 
