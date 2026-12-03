@@ -12,6 +12,16 @@ dist
 dist-ssr
 *.local
 
+# PHP backend secrets and runtime files
+/backend/.env
+/backend/.env.*
+!/backend/.env.example
+!/backend/storage/logs/
+/backend/storage/logs/*
+!/backend/storage/logs/.htaccess
+/backend/storage/tmp/
+*.tmp
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
