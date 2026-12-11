@@ -19,7 +19,7 @@ defineProps({
           </td>
           <slot name="row" :row="row" />
         </tr>
-        <tr v-if="rows.length === 0"><td class="empty" :colspan="Math.max(columns.length, 1)">{{ emptyMessage }}</td></tr>
+        <tr v-if="rows.length === 0"><td class="empty" :colspan="Math.max(columns.length + ($slots.header ? 1 : 0), 1)">{{ emptyMessage }}</td></tr>
       </tbody>
     </table>
   </div>
@@ -28,8 +28,9 @@ defineProps({
 <style scoped>
 .table-wrap { overflow-x: auto; border: 1px solid var(--color-border); border-radius: 12px; background: white; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
-th, td { padding: 13px 15px; border-bottom: 1px solid var(--color-border); white-space: nowrap; }
-th { color: var(--color-muted); background: #fafbfe; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
-tbody tr:last-child td { border-bottom: 0; }
-.empty { padding: 28px; color: var(--color-muted); text-align: center; }
+.table-wrap :deep(th),
+.table-wrap :deep(td) { padding: 13px 15px; border-bottom: 1px solid var(--color-border); white-space: nowrap; }
+.table-wrap :deep(th) { color: var(--color-muted); background: #fafbfe; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+.table-wrap :deep(tbody tr:last-child td) { border-bottom: 0; }
+.table-wrap :deep(td.empty) { padding: 28px; color: var(--color-muted); text-align: center; }
 </style>

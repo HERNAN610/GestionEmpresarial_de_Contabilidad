@@ -5,8 +5,9 @@ namespace App\Controllers;
 
 use App\Config\Database;
 use App\Core\Controller;
-use App\Helpers\Env;
 use App\Helpers\Logger;
+use App\Middleware\AuthMiddleware;
+use App\Middleware\SessionMiddleware;
 use App\Models\EmpresaModel;
 use DateTimeImmutable;
 use JsonException;
@@ -17,7 +18,7 @@ final class EmpresaController extends Controller
 {
     public function index(): void
     {
-        if (!$this->requireLocalEnvironment()) {
+        if (!AuthMiddleware::requireModuleAccess('empresas')) {
             return;
         }
 
@@ -37,7 +38,7 @@ final class EmpresaController extends Controller
 
     public function show(string $id): void
     {
-        if (!$this->requireLocalEnvironment()) {
+        if (!AuthMiddleware::requireModuleAccess('empresas')) {
             return;
         }
 
@@ -63,7 +64,12 @@ final class EmpresaController extends Controller
 
     public function store(): void
     {
-        if (!$this->requireWriteAccess()) {
+        if (!AuthMiddleware::requireWriteAccess('empresas')) {
+            return;
+        }
+
+        if (!SessionMiddleware::validateCsrfToken($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
+            $this->error('La solicitud no superó la validación CSRF.', 403);
             return;
         }
 
@@ -97,7 +103,12 @@ final class EmpresaController extends Controller
 
     public function update(string $id): void
     {
-        if (!$this->requireWriteAccess()) {
+        if (!AuthMiddleware::requireWriteAccess('empresas')) {
+            return;
+        }
+
+        if (!SessionMiddleware::validateCsrfToken($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
+            $this->error('La solicitud no superó la validación CSRF.', 403);
             return;
         }
 
@@ -140,7 +151,12 @@ final class EmpresaController extends Controller
 
     public function destroy(string $id): void
     {
-        if (!$this->requireWriteAccess(true)) {
+        if (!AuthMiddleware::requireWriteAccess('empresas')) {
+            return;
+        }
+
+        if (!SessionMiddleware::validateCsrfToken($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) {
+            $this->error('La solicitud no superó la validación CSRF.', 403);
             return;
         }
 
@@ -172,39 +188,6 @@ final class EmpresaController extends Controller
         }
 
         $this->success(['empresa_id' => $empresaId], 'Empresa eliminada correctamente.');
-    }
-
-    private function requireLocalEnvironment(): bool
-    {
-        $remoteAddress = $_SERVER['REMOTE_ADDR'] ?? '';
-        if (
-            Env::get('APP_ENV', 'production') === 'local'
-            && \in_array($remoteAddress, ['127.0.0.1', '::1'], true)
-        ) {
-            return true;
-        }
-
-        $this->error('El módulo de empresas solo está disponible en desarrollo local.', 403);
-        return false;
-    }
-
-    private function requireWriteAccess(bool $deleting = false): bool
-    {
-        if (!$this->requireLocalEnvironment()) {
-            return false;
-        }
-
-        if (Env::get('APP_ENABLE_TEST_WRITES', 'false') !== 'true') {
-            $this->error('Las escrituras de prueba están desactivadas.', 403);
-            return false;
-        }
-
-        if ($deleting && Env::get('APP_ENABLE_TEST_DELETES', 'false') !== 'true') {
-            $this->error('Las eliminaciones de prueba están desactivadas.', 403);
-            return false;
-        }
-
-        return true;
     }
 
     private function parseId(string $value): ?int
