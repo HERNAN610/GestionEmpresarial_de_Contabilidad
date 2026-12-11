@@ -6,6 +6,7 @@ use App\Controllers\EmpresaController;
 use App\Controllers\ClienteController;
 use App\Controllers\ProveedorController;
 use App\Controllers\ProductoController;
+use App\Controllers\UsuarioController;
 use App\Controllers\AuthController;
 use App\Core\Router;
 
@@ -15,6 +16,7 @@ $empresaController = new EmpresaController();
 $clienteController = new ClienteController();
 $proveedorController = new ProveedorController();
 $productoController = new ProductoController();
+$usuarioController = new UsuarioController();
 $authController = new AuthController();
 
 $router->get('/api/health', [$healthController, 'health']);
@@ -36,6 +38,11 @@ $router->get('/api/productos', [$productoController, 'index']);
 $router->post('/api/productos', [$productoController, 'store']);
 $router->put('/api/productos/{id}', [$productoController, 'update']);
 $router->delete('/api/productos/{id}', [$productoController, 'destroy']);
+$router->get('/api/usuarios', [$usuarioController, 'index']);
+$router->get('/api/usuarios/roles', [$usuarioController, 'roles']);
+$router->post('/api/usuarios', [$usuarioController, 'store']);
+$router->put('/api/usuarios/{id}', [$usuarioController, 'update']);
+$router->put('/api/usuarios/{id}/estado', [$usuarioController, 'changeStatus']);
 $router->get('/api/empresas', [$empresaController, 'index']);
 $router->get('/api/empresas/{id}', [$empresaController, 'show']);
 $router->post('/api/empresas', [$empresaController, 'store']);
