@@ -12,7 +12,11 @@ defineProps({
       <thead><tr><th v-for="column in columns" :key="column.key">{{ column.label }}</th><slot name="header" /></tr></thead>
       <tbody>
         <tr v-for="(row, index) in rows" :key="row.id ?? index">
-          <td v-for="column in columns" :key="column.key">{{ row[column.key] ?? '—' }}</td>
+          <td v-for="column in columns" :key="column.key">
+            <slot :name="`cell-${column.key}`" :row="row" :column="column">
+              {{ row[column.key] ?? '—' }}
+            </slot>
+          </td>
           <slot name="row" :row="row" />
         </tr>
         <tr v-if="rows.length === 0"><td class="empty" :colspan="Math.max(columns.length, 1)">{{ emptyMessage }}</td></tr>
