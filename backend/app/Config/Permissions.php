@@ -115,6 +115,15 @@ final class Permissions
             && self::canAccessModule($roleId, $module);
     }
 
+    public static function canReadProductsForSales(int $roleId): bool
+    {
+        return self::canAccessModule($roleId, 'productos')
+            || (
+                self::canAccessModule($roleId, 'ventas')
+                && self::canWriteModule($roleId, 'ventas')
+            );
+    }
+
     public static function getAccessMode(int $roleId): string
     {
         if ($roleId === self::ADMIN_ROLE_ID) {

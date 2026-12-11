@@ -1,3 +1,5 @@
+import api from '../../../services/api'
+
 export function listarClientes() {
-  throw new Error('listarClientes aún no está implementado.')
+  return api.get('/clientes').then((response) => response.data.clientes)
 }

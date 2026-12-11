@@ -1,3 +1,5 @@
+import api from '../../../services/api'
+
 export function listarProductos() {
-  throw new Error('listarProductos aún no está implementado.')
+  return api.get('/productos').then((response) => response.data.productos)
 }
