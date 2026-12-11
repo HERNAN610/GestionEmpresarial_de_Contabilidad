@@ -11,6 +11,7 @@ use App\Controllers\ComprasController;
 use App\Controllers\ProveedoresController;
 use App\Controllers\CuentasCobrarController;
 use App\Controllers\CuentasPagarController;
+use App\Controllers\MovimientosController;
 use App\Core\Router;
 
 $router = new Router();
@@ -24,6 +25,7 @@ $comprasController = new ComprasController();
 $proveedoresController = new ProveedoresController();
 $cuentasCobrarController = new CuentasCobrarController();
 $cuentasPagarController = new CuentasPagarController();
+$movimientosController = new MovimientosController();
 
 $router->get('/api/health', [$healthController, 'health']);
 $router->get('/api/test-db', [$healthController, 'testDatabase']);
@@ -53,5 +55,11 @@ $router->get('/api/cuentas-pagar', [$cuentasPagarController, 'index']);
 $router->get('/api/cuentas-pagar/categorias', [$cuentasPagarController, 'categories']);
 $router->get('/api/cuentas-pagar/{id}', [$cuentasPagarController, 'show']);
 $router->post('/api/cuentas-pagar/{id}/pagos', [$cuentasPagarController, 'storePayment']);
+$router->get('/api/movimientos', [$movimientosController, 'index']);
+$router->get('/api/movimientos/categorias/{tipo}', [$movimientosController, 'categories']);
+$router->get('/api/movimientos/{id}', [$movimientosController, 'show']);
+$router->post('/api/movimientos', [$movimientosController, 'store']);
+$router->put('/api/movimientos/{id}', [$movimientosController, 'update']);
+$router->delete('/api/movimientos/{id}', [$movimientosController, 'destroy']);
 
 return $router;
