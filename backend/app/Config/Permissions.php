@@ -115,6 +115,43 @@ final class Permissions
             && self::canAccessModule($roleId, $module);
     }
 
+    public static function canRegisterReceivablePayments(int $roleId): bool
+    {
+        return self::canWriteModule($roleId, 'cuentas_cobrar');
+    }
+
+    public static function canRegisterPayablePayments(int $roleId): bool
+    {
+        return self::canWriteModule($roleId, 'cuentas_pagar');
+    }
+
+    public static function canReadProductsForSales(int $roleId): bool
+    {
+        return self::canAccessModule($roleId, 'productos')
+            || (
+                self::canAccessModule($roleId, 'ventas')
+                && self::canWriteModule($roleId, 'ventas')
+            );
+    }
+
+    public static function canReadProductsForPurchases(int $roleId): bool
+    {
+        return self::canAccessModule($roleId, 'productos')
+            || (
+                self::canAccessModule($roleId, 'compras')
+                && self::canWriteModule($roleId, 'compras')
+            );
+    }
+
+    public static function canReadProvidersForPurchases(int $roleId): bool
+    {
+        return self::canAccessModule($roleId, 'proveedores')
+            || (
+                self::canAccessModule($roleId, 'compras')
+                && self::canWriteModule($roleId, 'compras')
+            );
+    }
+
     public static function getAccessMode(int $roleId): string
     {
         if ($roleId === self::ADMIN_ROLE_ID) {

@@ -14,16 +14,26 @@ final class ProveedorModel
         $this->connection = $connection;
     }
 
-    public function getAll(): array
+    public function getAll(?int $empresaId = null): array
     {
-        $statement = $this->connection->prepare(
-            'SELECT p.proveedor_id, p.empresa_id, p.ruc, p.razon_social,
-                    p.telefono, p.correo, p.direccion, p.fecha_registro,
-                    e.razon_social AS empresa_razon_social
-             FROM proveedores p
-             INNER JOIN empresas e ON e.empresa_id = p.empresa_id
-             ORDER BY p.proveedor_id DESC'
-        );
+        $sql = 'SELECT p.proveedor_id, p.empresa_id, p.ruc, p.razon_social,
+                       p.telefono, p.correo, p.direccion, p.fecha_registro,
+                       e.razon_social AS empresa_razon_social
+                FROM proveedores p
+                INNER JOIN empresas e ON e.empresa_id = p.empresa_id';
+
+        if ($empresaId !== null) {
+            $sql .= ' WHERE p.empresa_id = :empresa_id';
+        }
+
+        $sql .= ' ORDER BY p.proveedor_id DESC';
+
+        $statement = $this->connection->prepare($sql);
+
+        if ($empresaId !== null) {
+            $statement->bindValue(':empresa_id', $empresaId, PDO::PARAM_INT);
+        }
+
         $statement->execute();
 
         return $statement->fetchAll();

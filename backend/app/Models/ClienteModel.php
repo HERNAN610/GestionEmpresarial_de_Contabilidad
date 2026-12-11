@@ -1,3 +1,4 @@
+
 <?php
 declare(strict_types=1);
 
@@ -14,18 +15,31 @@ final class ClienteModel
         $this->connection = $connection;
     }
 
-    public function getAll(string $estado = 'todos'): array
+    public function getAll(string $estado = 'todos', ?int $empresaId = null): array
     {
         $sql = 'SELECT c.cliente_id, c.empresa_id, c.tipo_documento, c.numero_documento,
                        c.nombres, c.telefono, c.correo, c.direccion, c.fecha_registro,
                        c.estado, e.razon_social
                 FROM clientes c
                 INNER JOIN empresas e ON e.empresa_id = c.empresa_id';
+
+        $conditions = [];
         $parameters = [];
+
         if ($estado !== 'todos') {
-            $sql .= ' WHERE c.estado = :estado';
+            $conditions[] = 'c.estado = :estado';
             $parameters['estado'] = $estado;
         }
+
+        if ($empresaId !== null) {
+            $conditions[] = 'c.empresa_id = :empresa_id';
+            $parameters['empresa_id'] = $empresaId;
+        }
+
+        if ($conditions !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $conditions);
+        }
+
         $sql .= ' ORDER BY c.cliente_id DESC';
 
         $statement = $this->connection->prepare($sql);
@@ -39,8 +53,7 @@ final class ClienteModel
         $statement = $this->connection->prepare(
             'SELECT c.cliente_id, c.empresa_id, c.tipo_documento, c.numero_documento,
                     c.nombres, c.telefono, c.correo, c.direccion, c.fecha_registro,
-                    c.estado,
-                    e.razon_social
+                    c.estado, e.razon_social
              FROM clientes c
              INNER JOIN empresas e ON e.empresa_id = c.empresa_id
              WHERE c.cliente_id = :cliente_id

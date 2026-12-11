@@ -1,3 +1,4 @@
+
 <?php
 declare(strict_types=1);
 
@@ -14,16 +15,26 @@ final class ProductoModel
         $this->connection = $connection;
     }
 
-    public function getAll(): array
+    public function getAll(?int $empresaId = null): array
     {
-        $statement = $this->connection->prepare(
-            'SELECT p.producto_id, p.empresa_id, p.nombre, p.descripcion,
-                    p.precio_compra, p.precio_venta, p.stock, p.estado,
-                    e.razon_social AS empresa_razon_social
-             FROM productos p
-             INNER JOIN empresas e ON e.empresa_id = p.empresa_id
-             ORDER BY p.producto_id DESC'
-        );
+        $sql = 'SELECT p.producto_id, p.empresa_id, p.nombre, p.descripcion,
+                       p.precio_compra, p.precio_venta, p.stock, p.estado,
+                       e.razon_social AS empresa_razon_social
+                FROM productos p
+                INNER JOIN empresas e ON e.empresa_id = p.empresa_id';
+
+        if ($empresaId !== null) {
+            $sql .= ' WHERE p.empresa_id = :empresa_id';
+        }
+
+        $sql .= ' ORDER BY p.producto_id DESC';
+
+        $statement = $this->connection->prepare($sql);
+
+        if ($empresaId !== null) {
+            $statement->bindValue(':empresa_id', $empresaId, PDO::PARAM_INT);
+        }
+
         $statement->execute();
 
         return $statement->fetchAll();
