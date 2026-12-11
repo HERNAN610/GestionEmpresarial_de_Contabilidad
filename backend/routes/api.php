@@ -9,6 +9,7 @@ use App\Controllers\ClientesController;
 use App\Controllers\ProductosController;
 use App\Controllers\ComprasController;
 use App\Controllers\ProveedoresController;
+use App\Controllers\CuentasCobrarController;
 use App\Core\Router;
 
 $router = new Router();
@@ -20,6 +21,7 @@ $clientesController = new ClientesController();
 $productosController = new ProductosController();
 $comprasController = new ComprasController();
 $proveedoresController = new ProveedoresController();
+$cuentasCobrarController = new CuentasCobrarController();
 
 $router->get('/api/health', [$healthController, 'health']);
 $router->get('/api/test-db', [$healthController, 'testDatabase']);
@@ -41,5 +43,9 @@ $router->get('/api/compras', [$comprasController, 'index']);
 $router->get('/api/compras/{id}', [$comprasController, 'show']);
 $router->post('/api/compras', [$comprasController, 'store']);
 $router->get('/api/proveedores', [$proveedoresController, 'index']);
+$router->get('/api/cuentas-cobrar', [$cuentasCobrarController, 'index']);
+$router->get('/api/cuentas-cobrar/categorias', [$cuentasCobrarController, 'categories']);
+$router->get('/api/cuentas-cobrar/{id}', [$cuentasCobrarController, 'show']);
+$router->post('/api/cuentas-cobrar/{id}/pagos', [$cuentasCobrarController, 'storePayment']);
 
 return $router;
