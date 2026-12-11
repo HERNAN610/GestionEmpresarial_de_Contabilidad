@@ -1,9 +1,11 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import AppButton from '../../../components/common/AppButton.vue'
 import { useAuthStore } from '../../../stores/authStore'
 import ClienteForm from '../components/ClienteForm.vue'
 import ClienteTable from '../components/ClienteTable.vue'
 import AppModal from '../../../components/common/AppModal.vue'
+import AppPagination from '../../../components/common/AppPagination.vue'
 import {
   actualizarEstadoCliente,
   eliminarCliente,
@@ -12,9 +14,14 @@ import {
 
 const authStore = useAuthStore()
 const clientes = ref([])
-const filtroEstado = ref('activo')
+const busqueda = ref('')
+const filtroEstado = ref('todos')
+const filtroEmpresa = ref('')
+const paginaActual = ref(1)
+const registrosPorPagina = ref(10)
 const loading = ref(true)
 const error = ref('')
+const modalCrearVisible = ref(false)
 const clienteEnEdicion = ref(null)
 const clienteEnCambioEstado = ref(null)
 const estadoDestino = ref('')
@@ -28,12 +35,60 @@ const errorEliminacion = ref('')
 const mensajeOperacion = ref('')
 let solicitudListado = 0
 
+const clientesFiltrados = computed(() => {
+  const termino = busqueda.value.trim().toLocaleLowerCase()
+
+  return clientes.value.filter((cliente) => {
+    const coincideTexto = !termino
+      || [cliente.name, cliente.email, cliente.company]
+        .some((value) => String(value ?? '').toLocaleLowerCase().includes(termino))
+    const coincideEstado = filtroEstado.value === 'todos' || cliente.estado === filtroEstado.value
+    const coincideEmpresa = !filtroEmpresa.value
+      || String(cliente.empresa_id) === filtroEmpresa.value
+
+    return coincideTexto && coincideEstado && coincideEmpresa
+  })
+})
+
+const empresasFiltro = computed(() => {
+  const disponibles = new Map()
+  for (const cliente of clientes.value) {
+    const id = String(cliente.empresa_id ?? '')
+    const razonSocial = String(cliente.company ?? '')
+    if (id && razonSocial) disponibles.set(id, { empresa_id: id, razon_social: razonSocial })
+  }
+  return [...disponibles.values()].sort((a, b) => a.razon_social.localeCompare(b.razon_social))
+})
+
+const paginasTotales = computed(() => (
+  Math.max(1, Math.ceil(clientesFiltrados.value.length / registrosPorPagina.value))
+))
+
+const clientesPaginados = computed(() => {
+  const start = (paginaActual.value - 1) * registrosPorPagina.value
+  return clientesFiltrados.value.slice(start, start + registrosPorPagina.value)
+})
+
+const mensajeVacio = computed(() => (
+  clientes.value.length > 0
+    ? 'No hay clientes que coincidan con los filtros.'
+    : 'Aún no hay clientes registrados.'
+))
+
+watch([busqueda, filtroEstado, filtroEmpresa], () => {
+  paginaActual.value = 1
+})
+
+watch(paginasTotales, (total) => {
+  if (paginaActual.value > total) paginaActual.value = total
+})
+
 async function cargarClientes() {
   const solicitudActual = ++solicitudListado
   loading.value = true
   error.value = ''
   try {
-    const resultado = await listarClientes(filtroEstado.value)
+    const resultado = await listarClientes('todos')
     if (solicitudActual === solicitudListado) {
       clientes.value = resultado
     }
@@ -50,15 +105,30 @@ async function cargarClientes() {
   }
 }
 
+function limpiarFiltros() {
+  busqueda.value = ''
+  filtroEstado.value = 'todos'
+  filtroEmpresa.value = ''
+  paginaActual.value = 1
+}
+
 async function actualizarListadoTrasCrear() {
+  modalCrearVisible.value = false
   clienteEnEdicion.value = null
-  filtroEstado.value = 'activo'
+  limpiarFiltros()
+  mensajeOperacion.value = 'Cliente registrado correctamente.'
   await cargarClientes()
 }
 
 async function actualizarListado() {
   clienteEnEdicion.value = null
+  mensajeOperacion.value = 'Cliente actualizado correctamente.'
   await cargarClientes()
+}
+
+function solicitarEdicion(cliente) {
+  mensajeOperacion.value = ''
+  clienteEnEdicion.value = cliente
 }
 
 function solicitarCambioEstado(cliente, nuevoEstado) {
@@ -163,37 +233,70 @@ onMounted(cargarClientes)
 <template>
   <section>
     <div class="page-header">
-      <h1 class="page-heading">Clientes</h1>
-      <p class="muted">Consulta y administra la información de tus clientes.</p>
+      <div>
+        <h1 class="page-heading">Clientes</h1>
+        <p class="muted">Consulta y administra la información de tus clientes.</p>
+      </div>
+      <AppButton v-if="authStore.canWriteModule('clientes')" @click="modalCrearVisible = true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Agregar cliente
+      </AppButton>
     </div>
     <div class="surface-card module-panel">
       <ClienteForm
         v-if="authStore.canWriteModule('clientes')"
+        v-model:create-open="modalCrearVisible"
         :cliente="clienteEnEdicion"
         @created="actualizarListadoTrasCrear"
         @updated="actualizarListado"
         @cancel="clienteEnEdicion = null"
       />
-      <div class="table-toolbar">
+      <div class="filter-toolbar">
+        <label class="filter-field filter-field--search">
+          <span>Buscar por nombre, correo o empresa</span>
+          <input v-model="busqueda" type="search" placeholder="Escribe para buscar…" />
+        </label>
         <label class="filter-field">
-          <span>Estado de clientes</span>
-          <select v-model="filtroEstado" @change="cargarClientes">
+          <span>Empresa</span>
+          <select v-model="filtroEmpresa" :disabled="empresasFiltro.length === 0">
+            <option value="">Todas las empresas</option>
+            <option v-for="empresa in empresasFiltro" :key="empresa.empresa_id" :value="empresa.empresa_id">
+              {{ empresa.razon_social }}
+            </option>
+          </select>
+        </label>
+        <label class="filter-field">
+          <span>Estado</span>
+          <select v-model="filtroEstado">
             <option value="todos">Todos</option>
             <option value="activo">Activos</option>
             <option value="inactivo">Inactivos</option>
           </select>
         </label>
+        <AppButton variant="secondary" @click="limpiarFiltros">Limpiar filtros</AppButton>
       </div>
+      <p class="results-count" aria-live="polite">
+        {{ clientesFiltrados.length }} {{ clientesFiltrados.length === 1 ? 'cliente encontrado' : 'clientes encontrados' }}
+      </p>
       <ClienteTable
-        :rows="clientes"
+        :rows="clientesPaginados"
         :loading="loading"
         :error="error"
+        :empty-message="mensajeVacio"
         :can-delete="authStore.canWriteModule('clientes')"
         :can-write="authStore.canWriteModule('clientes')"
-        @edit="clienteEnEdicion = $event"
+        @edit="solicitarEdicion"
         @delete="solicitarEliminacion"
         @deactivate="solicitarCambioEstado($event, 'inactivo')"
         @reactivate="solicitarCambioEstado($event, 'activo')"
+        @retry="cargarClientes"
+      />
+      <AppPagination
+        v-model:current-page="paginaActual"
+        v-model:page-size="registrosPorPagina"
+        :total-items="clientesFiltrados.length"
       />
       <p v-if="mensajeOperacion" class="operation-message" role="status">
         {{ mensajeOperacion }}
@@ -297,11 +400,15 @@ onMounted(cargarClientes)
 </template>
 
 <style scoped>
-.page-header { margin-bottom: 20px; }
+.page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
+.page-header :deep(svg) { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2; }
 .module-panel { display: grid; gap: 24px; padding: 22px; }
-.table-toolbar { display: flex; justify-content: flex-end; }
-.filter-field { display: grid; min-width: 180px; gap: 7px; color: var(--color-text); font-size: .88rem; font-weight: 600; }
-.filter-field select { width: 100%; border: 1px solid var(--color-border); border-radius: 9px; padding: 10px 12px; color: inherit; background: #fff; font: inherit; }
+.filter-toolbar { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(160px, 1fr)) auto; align-items: end; gap: 12px; }
+.filter-field { display: grid; min-width: 0; gap: 7px; color: var(--color-text); font-size: .84rem; font-weight: 600; }
+.filter-field input, .filter-field select { width: 100%; min-width: 0; border: 1px solid var(--color-border); border-radius: 9px; padding: 10px 12px; color: inherit; background: #fff; font: inherit; }
+.filter-field input:focus, .filter-field select:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px rgba(36, 87, 214, .1); }
+.filter-field select:disabled { cursor: not-allowed; opacity: .65; }
+.results-count { margin: -10px 0 0; color: var(--color-muted); font-size: .88rem; }
 .operation-message { margin: 0; color: #067647; font-size: .9rem; }
 .status-confirmation { display: grid; grid-template-columns: 44px 1fr; align-items: start; gap: 14px; }
 .status-warning-icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; }
@@ -331,5 +438,15 @@ onMounted(cargarClientes)
 @media (max-width: 480px) {
   .delete-actions { flex-direction: column-reverse; }
   .cancel-button, .confirm-delete-button { width: 100%; }
+}
+@media (max-width: 900px) {
+  .filter-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-field--search { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .module-panel { padding: 16px; }
+  .filter-toolbar { grid-template-columns: 1fr; }
+  .filter-field--search { grid-column: auto; }
+  .filter-toolbar :deep(button) { width: 100%; }
 }
 </style>

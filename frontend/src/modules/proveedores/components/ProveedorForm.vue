@@ -8,8 +8,9 @@ import { actualizarProveedor, registrarProveedor } from '../services/proveedorSe
 
 const props = defineProps({
   proveedor: { type: Object, default: null },
+  createOpen: { type: Boolean, default: false },
 })
-const emit = defineEmits(['created', 'updated', 'cancel'])
+const emit = defineEmits(['created', 'updated', 'cancel', 'update:createOpen'])
 const authStore = useAuthStore()
 const empresas = ref([])
 const loadingEmpresas = ref(true)
@@ -17,7 +18,6 @@ const errorEmpresas = ref('')
 const submitting = ref(false)
 const errorFormulario = ref('')
 const errorEdicion = ref('')
-const successMessage = ref('')
 const modalEdicionVisible = ref(false)
 const form = reactive({
   empresa_id: '',
@@ -63,6 +63,16 @@ function limpiarFormularioEdicion() {
 }
 
 watch(
+  () => props.createOpen,
+  (visible, wasVisible) => {
+    if (visible && !wasVisible) {
+      limpiarFormulario()
+      errorFormulario.value = ''
+    }
+  },
+)
+
+watch(
   () => props.proveedor,
   (proveedor) => {
     errorEdicion.value = ''
@@ -72,7 +82,6 @@ watch(
       return
     }
 
-    successMessage.value = ''
     Object.assign(formEdicion, {
       empresa_id: proveedor.empresa_id === null ? '' : Number(proveedor.empresa_id),
       ruc: proveedor.ruc ?? '',
@@ -86,6 +95,15 @@ watch(
   },
   { immediate: true },
 )
+
+function cambiarModalCrear(visible) {
+  if (submitting.value && !visible) return
+  emit('update:createOpen', visible)
+  if (!visible) {
+    limpiarFormulario()
+    errorFormulario.value = ''
+  }
+}
 
 onMounted(async () => {
   try {
@@ -158,7 +176,6 @@ async function submitProveedor() {
   if (submitting.value) return
 
   errorFormulario.value = validarFormulario(form)
-  successMessage.value = ''
   if (errorFormulario.value) return
   if (!authStore.csrfToken) {
     errorFormulario.value = 'La sesión no tiene un token de seguridad válido. Vuelva a iniciar sesión.'
@@ -168,9 +185,9 @@ async function submitProveedor() {
   submitting.value = true
   try {
     const proveedor = await registrarProveedor(obtenerDatos(form), authStore.csrfToken)
-    successMessage.value = 'Proveedor registrado correctamente.'
     limpiarFormulario()
     emit('created', proveedor)
+    emit('update:createOpen', false)
   } catch (error) {
     errorFormulario.value = obtenerMensajeError(
       error,
@@ -222,83 +239,93 @@ async function submitEdicion() {
 </script>
 
 <template>
-  <form class="form" novalidate @submit.prevent="submitProveedor">
-    <label class="field">
-      <span class="field__label">Empresa *</span>
-      <select
-        v-model="form.empresa_id"
-        required
-        :disabled="submitting || loadingEmpresas || errorEmpresas !== '' || empresas.length === 0"
-      >
-        <option value="" disabled>Seleccione una empresa</option>
-        <option
-          v-for="empresa in empresas"
-          :key="empresa.empresa_id"
-          :value="Number(empresa.empresa_id)"
+  <AppModal
+    :model-value="createOpen"
+    title="Agregar proveedor"
+    @update:model-value="cambiarModalCrear"
+  >
+    <form class="form" novalidate @submit.prevent="submitProveedor">
+      <label class="field">
+        <span class="field__label">Empresa *</span>
+        <select
+          v-model="form.empresa_id"
+          required
+          :disabled="submitting || loadingEmpresas || errorEmpresas !== '' || empresas.length === 0"
         >
-          {{ empresa.razon_social }}
-        </option>
-      </select>
-    </label>
-    <label class="field">
-      <span class="field__label">RUC</span>
-      <input v-model="form.ruc" type="text" maxlength="11" placeholder="RUC (opcional)" />
-    </label>
-    <label class="field">
-      <span class="field__label">Razón social *</span>
-      <input
-        v-model="form.razon_social"
-        type="text"
-        maxlength="150"
-        required
-        placeholder="Nombre o razón social"
-      />
-    </label>
-    <label class="field">
-      <span class="field__label">Teléfono</span>
-      <input v-model="form.telefono" type="tel" maxlength="20" placeholder="Teléfono (opcional)" />
-    </label>
-    <label class="field">
-      <span class="field__label">Correo electrónico</span>
-      <input
-        v-model="form.correo"
-        type="email"
-        maxlength="100"
-        placeholder="proveedor@correo.com"
-      />
-    </label>
-    <label class="field">
-      <span class="field__label">Dirección</span>
-      <input v-model="form.direccion" type="text" maxlength="200" placeholder="Dirección (opcional)" />
-    </label>
-    <label class="field">
-      <span class="field__label">Fecha de registro</span>
-      <input v-model="form.fecha_registro" type="date" />
-    </label>
+          <option value="" disabled>Seleccione una empresa</option>
+          <option
+            v-for="empresa in empresas"
+            :key="empresa.empresa_id"
+            :value="Number(empresa.empresa_id)"
+          >
+            {{ empresa.razon_social }}
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field__label">RUC</span>
+        <input v-model="form.ruc" type="text" maxlength="11" placeholder="RUC (opcional)" />
+      </label>
+      <label class="field">
+        <span class="field__label">Razón social *</span>
+        <input
+          v-model="form.razon_social"
+          type="text"
+          maxlength="150"
+          required
+          placeholder="Nombre o razón social"
+        />
+      </label>
+      <label class="field">
+        <span class="field__label">Teléfono</span>
+        <input v-model="form.telefono" type="tel" maxlength="20" placeholder="Teléfono (opcional)" />
+      </label>
+      <label class="field">
+        <span class="field__label">Correo electrónico</span>
+        <input
+          v-model="form.correo"
+          type="email"
+          maxlength="100"
+          placeholder="proveedor@correo.com"
+        />
+      </label>
+      <label class="field">
+        <span class="field__label">Dirección</span>
+        <input v-model="form.direccion" type="text" maxlength="200" placeholder="Dirección (opcional)" />
+      </label>
+      <label class="field">
+        <span class="field__label">Fecha de registro</span>
+        <input v-model="form.fecha_registro" type="date" />
+      </label>
 
-    <p v-if="loadingEmpresas" class="form-message" role="status">Cargando empresas…</p>
-    <p v-else-if="errorEmpresas" class="form-message form-message--error" role="alert">
-      {{ errorEmpresas }}
-    </p>
-    <p v-else-if="empresas.length === 0" class="form-message" role="status">
-      No hay empresas disponibles.
-    </p>
-    <p v-if="errorFormulario" class="form-message form-message--error" role="alert">
-      {{ errorFormulario }}
-    </p>
-    <p v-if="successMessage" class="form-message form-message--success" role="status">
-      {{ successMessage }}
-    </p>
-
-    <div class="form-actions">
-      <AppButton
-        type="submit"
-        :disabled="submitting || loadingEmpresas || errorEmpresas !== '' || empresas.length === 0"
-      >
-        {{ submitting ? 'Guardando…' : 'Agregar proveedor' }}
-      </AppButton>
-    </div>
-  </form>
+      <p v-if="loadingEmpresas" class="form-message" role="status">Cargando empresas…</p>
+      <p v-else-if="errorEmpresas" class="form-message form-message--error" role="alert">
+        {{ errorEmpresas }}
+      </p>
+      <p v-else-if="empresas.length === 0" class="form-message" role="status">
+        No hay empresas disponibles.
+      </p>
+      <p v-if="errorFormulario" class="form-message form-message--error" role="alert">
+        {{ errorFormulario }}
+      </p>
+      <div class="form-actions">
+        <AppButton
+          type="button"
+          variant="secondary"
+          :disabled="submitting"
+          @click="cambiarModalCrear(false)"
+        >
+          Cancelar
+        </AppButton>
+        <AppButton
+          type="submit"
+          :disabled="submitting || loadingEmpresas || errorEmpresas !== '' || empresas.length === 0"
+        >
+          {{ submitting ? 'Guardando…' : 'Agregar proveedor' }}
+        </AppButton>
+      </div>
+    </form>
+  </AppModal>
 
   <AppModal
     :model-value="modalEdicionVisible"

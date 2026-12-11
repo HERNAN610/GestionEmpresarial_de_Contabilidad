@@ -8,8 +8,9 @@ import { actualizarProducto, registrarProducto } from '../services/productoServi
 
 const props = defineProps({
   producto: { type: Object, default: null },
+  createOpen: { type: Boolean, default: false },
 })
-const emit = defineEmits(['created', 'updated', 'cancel'])
+const emit = defineEmits(['created', 'updated', 'cancel', 'update:createOpen'])
 const authStore = useAuthStore()
 const empresas = ref([])
 const loadingEmpresas = ref(true)
@@ -17,7 +18,6 @@ const errorEmpresas = ref('')
 const submitting = ref(false)
 const errorFormulario = ref('')
 const errorEdicion = ref('')
-const successMessage = ref('')
 const modalEdicionVisible = ref(false)
 
 const valoresIniciales = () => ({
@@ -42,6 +42,16 @@ function limpiarFormularioEdicion() {
 }
 
 watch(
+  () => props.createOpen,
+  (visible, wasVisible) => {
+    if (visible && !wasVisible) {
+      limpiarFormulario()
+      errorFormulario.value = ''
+    }
+  },
+)
+
+watch(
   () => props.producto,
   (producto) => {
     errorEdicion.value = ''
@@ -51,7 +61,6 @@ watch(
       return
     }
 
-    successMessage.value = ''
     Object.assign(formEdicion, {
       empresa_id: producto.empresa_id === null ? '' : String(producto.empresa_id),
       nombre: producto.nombre ?? '',
@@ -65,6 +74,15 @@ watch(
   },
   { immediate: true },
 )
+
+function cambiarModalCrear(visible) {
+  if (submitting.value && !visible) return
+  emit('update:createOpen', visible)
+  if (!visible) {
+    limpiarFormulario()
+    errorFormulario.value = ''
+  }
+}
 
 watch(modalEdicionVisible, (visible, wasVisible) => {
   if (!visible && wasVisible && props.producto) {
@@ -150,7 +168,6 @@ async function submitProducto() {
   if (submitting.value) return
 
   errorFormulario.value = validarFormulario(form)
-  successMessage.value = ''
   if (errorFormulario.value) return
   if (!authStore.csrfToken) {
     errorFormulario.value = 'La sesión no tiene un token de seguridad válido. Vuelva a iniciar sesión.'
@@ -160,9 +177,9 @@ async function submitProducto() {
   submitting.value = true
   try {
     const producto = await registrarProducto(obtenerDatos(form), authStore.csrfToken)
-    successMessage.value = 'Producto registrado correctamente.'
     limpiarFormulario()
     emit('created', producto)
+    emit('update:createOpen', false)
   } catch (error) {
     errorFormulario.value = error?.status
       ? error.message
@@ -206,7 +223,12 @@ async function submitEdicion() {
 </script>
 
 <template>
-  <form class="form product-form" @submit.prevent="submitProducto">
+  <AppModal
+    :model-value="createOpen"
+    title="Agregar producto"
+    @update:model-value="cambiarModalCrear"
+  >
+    <form class="form product-form" novalidate @submit.prevent="submitProducto">
     <label class="field">
       <span class="field__label">Empresa *</span>
       <select
@@ -271,10 +293,15 @@ async function submitEdicion() {
     <p v-if="errorFormulario" class="form-message form-message--error" role="alert">
       {{ errorFormulario }}
     </p>
-    <p v-if="successMessage" class="form-message form-message--success" role="status">
-      {{ successMessage }}
-    </p>
     <div class="form-actions">
+      <AppButton
+        type="button"
+        variant="secondary"
+        :disabled="submitting"
+        @click="cambiarModalCrear(false)"
+      >
+        Cancelar
+      </AppButton>
       <AppButton
         type="submit"
         :disabled="submitting || loadingEmpresas || errorEmpresas !== '' || empresas.length === 0"
@@ -282,7 +309,8 @@ async function submitEdicion() {
         {{ submitting ? 'Guardando…' : 'Agregar producto' }}
       </AppButton>
     </div>
-  </form>
+    </form>
+  </AppModal>
 
   <AppModal
     :model-value="modalEdicionVisible"

@@ -1,6 +1,9 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import AppButton from '../../../components/common/AppButton.vue'
+import AppDetailsModal from '../../../components/common/AppDetailsModal.vue'
 import AppModal from '../../../components/common/AppModal.vue'
+import AppPagination from '../../../components/common/AppPagination.vue'
 import { useAuthStore } from '../../../stores/authStore'
 import ProveedorForm from '../components/ProveedorForm.vue'
 import ProveedorTable from '../components/ProveedorTable.vue'
@@ -9,9 +12,15 @@ import { eliminarProveedor, listarProveedores } from '../services/proveedorServi
 const authStore = useAuthStore()
 const proveedores = ref([])
 const busqueda = ref('')
+const filtroEmpresa = ref('')
+const paginaActual = ref(1)
+const registrosPorPagina = ref(10)
 const loading = ref(true)
 const error = ref('')
+const modalCrearVisible = ref(false)
 const proveedorEnEdicion = ref(null)
+const proveedorEnDetalles = ref(null)
+const modalDetallesVisible = ref(false)
 const proveedorEnEliminacion = ref(null)
 const modalEliminarVisible = ref(false)
 const eliminando = ref(false)
@@ -21,19 +30,63 @@ let solicitudListado = 0
 
 const proveedoresFiltrados = computed(() => {
   const termino = busqueda.value.trim().toLocaleLowerCase()
-  if (!termino) return proveedores.value
+  return proveedores.value.filter((proveedor) => {
+    const coincideTexto = !termino
+      || [proveedor.ruc, proveedor.razon_social]
+        .some((valor) => String(valor ?? '').toLocaleLowerCase().includes(termino))
+    const coincideEmpresa = !filtroEmpresa.value
+      || String(proveedor.empresa_id) === filtroEmpresa.value
+    return coincideTexto && coincideEmpresa
+  })
+})
 
-  return proveedores.value.filter((proveedor) =>
-    [proveedor.ruc, proveedor.razon_social]
-      .some((valor) => String(valor ?? '').toLocaleLowerCase().includes(termino)),
-  )
+const empresasFiltro = computed(() => {
+  const disponibles = new Map()
+  for (const proveedor of proveedores.value) {
+    const id = String(proveedor.empresa_id ?? '')
+    const razonSocial = String(proveedor.empresa_razon_social ?? '')
+    if (id && razonSocial) disponibles.set(id, { empresa_id: id, razon_social: razonSocial })
+  }
+  return [...disponibles.values()].sort((a, b) => a.razon_social.localeCompare(b.razon_social))
+})
+
+const paginasTotales = computed(() => (
+  Math.max(1, Math.ceil(proveedoresFiltrados.value.length / registrosPorPagina.value))
+))
+
+const proveedoresPaginados = computed(() => {
+  const start = (paginaActual.value - 1) * registrosPorPagina.value
+  return proveedoresFiltrados.value.slice(start, start + registrosPorPagina.value)
 })
 
 const mensajeVacio = computed(() => (
-  busqueda.value.trim() && proveedores.value.length > 0
-    ? 'No hay proveedores que coincidan con la búsqueda.'
+  proveedores.value.length > 0
+    ? 'No hay proveedores que coincidan con los filtros.'
     : 'Aún no hay proveedores registrados.'
 ))
+
+const camposDetalleProveedor = computed(() => {
+  const proveedor = proveedorEnDetalles.value
+  if (!proveedor) return []
+  return [
+    { label: 'Identificador', value: proveedor.proveedor_id ?? proveedor.id },
+    { label: 'RUC', value: proveedor.ruc },
+    { label: 'Razón social', value: proveedor.razon_social },
+    { label: 'Empresa', value: proveedor.empresa_razon_social },
+    { label: 'Teléfono', value: proveedor.telefono },
+    { label: 'Correo', value: proveedor.correo },
+    { label: 'Dirección', value: proveedor.direccion, multiline: true },
+    { label: 'Fecha de registro', value: proveedor.fecha_registro },
+  ]
+})
+
+watch([busqueda, filtroEmpresa], () => {
+  paginaActual.value = 1
+})
+
+watch(paginasTotales, (total) => {
+  if (paginaActual.value > total) paginaActual.value = total
+})
 
 async function cargarProveedores() {
   const solicitudActual = ++solicitudListado
@@ -61,14 +114,33 @@ async function cargarProveedores() {
   }
 }
 
+function limpiarFiltros() {
+  busqueda.value = ''
+  filtroEmpresa.value = ''
+  paginaActual.value = 1
+}
+
 async function actualizarListadoTrasCrear() {
-  mensajeOperacion.value = ''
+  modalCrearVisible.value = false
+  limpiarFiltros()
+  mensajeOperacion.value = 'Proveedor registrado correctamente.'
   await cargarProveedores()
 }
 
 async function actualizarListadoTrasEditar() {
   proveedorEnEdicion.value = null
+  mensajeOperacion.value = 'Proveedor actualizado correctamente.'
   await cargarProveedores()
+}
+
+function solicitarEdicion(proveedor) {
+  mensajeOperacion.value = ''
+  proveedorEnEdicion.value = proveedor
+}
+
+function mostrarDetalles(proveedor) {
+  proveedorEnDetalles.value = proveedor
+  modalDetallesVisible.value = true
 }
 
 function solicitarEliminacion(proveedor) {
@@ -120,42 +192,76 @@ onMounted(cargarProveedores)
 <template>
   <section>
     <div class="page-header">
-      <h1 class="page-heading">Proveedores</h1>
-      <p class="muted">Mantén actualizados tus proveedores.</p>
+      <div>
+        <h1 class="page-heading">Proveedores</h1>
+        <p class="muted">Mantén actualizados tus proveedores.</p>
+      </div>
+      <AppButton v-if="authStore.canWriteModule('proveedores')" @click="modalCrearVisible = true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Agregar proveedor
+      </AppButton>
     </div>
     <div class="surface-card module-panel">
       <ProveedorForm
         v-if="authStore.canWriteModule('proveedores')"
+        v-model:create-open="modalCrearVisible"
         :proveedor="proveedorEnEdicion"
         @created="actualizarListadoTrasCrear"
         @updated="actualizarListadoTrasEditar"
         @cancel="proveedorEnEdicion = null"
       />
-      <div class="table-toolbar">
-        <label class="search-field">
+      <div class="filter-toolbar">
+        <label class="filter-field filter-field--search">
           <span>Buscar por RUC o razón social</span>
           <input
             v-model="busqueda"
             type="search"
             placeholder="Ingrese RUC o razón social"
-            :disabled="loading || error !== ''"
           />
         </label>
+        <label class="filter-field">
+          <span>Empresa</span>
+          <select v-model="filtroEmpresa" :disabled="empresasFiltro.length === 0">
+            <option value="">Todas las empresas</option>
+            <option v-for="empresa in empresasFiltro" :key="empresa.empresa_id" :value="empresa.empresa_id">
+              {{ empresa.razon_social }}
+            </option>
+          </select>
+        </label>
+        <AppButton variant="secondary" @click="limpiarFiltros">Limpiar filtros</AppButton>
       </div>
+      <p class="results-count" aria-live="polite">
+        {{ proveedoresFiltrados.length }} {{ proveedoresFiltrados.length === 1 ? 'proveedor encontrado' : 'proveedores encontrados' }}
+      </p>
       <ProveedorTable
-        :rows="proveedoresFiltrados"
+        :rows="proveedoresPaginados"
         :loading="loading"
         :error="error"
         :empty-message="mensajeVacio"
         :can-write="authStore.canWriteModule('proveedores')"
         :can-delete="authStore.canWriteModule('proveedores')"
-        @edit="proveedorEnEdicion = $event"
+        @details="mostrarDetalles"
+        @edit="solicitarEdicion"
         @delete="solicitarEliminacion"
+        @retry="cargarProveedores"
+      />
+      <AppPagination
+        v-model:current-page="paginaActual"
+        v-model:page-size="registrosPorPagina"
+        :total-items="proveedoresFiltrados.length"
       />
       <p v-if="mensajeOperacion" class="operation-message" role="status">
         {{ mensajeOperacion }}
       </p>
     </div>
+
+    <AppDetailsModal
+      v-model="modalDetallesVisible"
+      title="Detalles del proveedor"
+      :fields="camposDetalleProveedor"
+    />
 
     <AppModal
       :model-value="modalEliminarVisible"
@@ -200,13 +306,15 @@ onMounted(cargarProveedores)
 </template>
 
 <style scoped>
-.page-header { margin-bottom: 20px; }
+.page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
+.page-header :deep(svg) { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2; }
 .module-panel { display: grid; gap: 24px; padding: 22px; }
-.table-toolbar { display: flex; justify-content: flex-end; }
-.search-field { display: grid; width: min(100%, 360px); gap: 7px; color: var(--color-text); font-size: .88rem; font-weight: 600; }
-.search-field input { width: 100%; border: 1px solid var(--color-border); border-radius: 9px; padding: 10px 12px; color: inherit; background: #fff; font: inherit; }
-.search-field input:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px rgba(36, 87, 214, .1); }
-.search-field input:disabled { cursor: not-allowed; opacity: .65; }
+.filter-toolbar { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(180px, 1fr) auto; align-items: end; gap: 12px; }
+.filter-field { display: grid; min-width: 0; gap: 7px; color: var(--color-text); font-size: .84rem; font-weight: 600; }
+.filter-field input, .filter-field select { width: 100%; min-width: 0; border: 1px solid var(--color-border); border-radius: 9px; padding: 10px 12px; color: inherit; background: #fff; font: inherit; }
+.filter-field input:focus, .filter-field select:focus { border-color: var(--color-primary); outline: none; box-shadow: 0 0 0 3px rgba(36, 87, 214, .1); }
+.filter-field select:disabled { cursor: not-allowed; opacity: .65; }
+.results-count { margin: -10px 0 0; color: var(--color-muted); font-size: .88rem; }
 .operation-message { margin: 0; color: #067647; font-size: .9rem; }
 .delete-confirmation { display: grid; grid-template-columns: 44px 1fr; align-items: start; gap: 14px; }
 .warning-icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 50%; color: #b54708; background: #fffaeb; }
@@ -224,5 +332,15 @@ onMounted(cargarProveedores)
   .module-panel { padding: 16px; }
   .delete-actions { flex-direction: column-reverse; }
   .cancel-button, .confirm-delete-button { width: 100%; }
+}
+@media (max-width: 760px) {
+  .filter-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-field--search { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .module-panel { padding: 16px; }
+  .filter-toolbar { grid-template-columns: 1fr; }
+  .filter-field--search { grid-column: auto; }
+  .filter-toolbar :deep(button) { width: 100%; }
 }
 </style>

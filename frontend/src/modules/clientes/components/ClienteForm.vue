@@ -9,8 +9,9 @@ import { actualizarCliente, registrarCliente } from '../services/clienteService'
 
 const props = defineProps({
   cliente: { type: Object, default: null },
+  createOpen: { type: Boolean, default: false },
 })
-const emit = defineEmits(['created', 'updated', 'cancel'])
+const emit = defineEmits(['created', 'updated', 'cancel', 'update:createOpen'])
 const authStore = useAuthStore()
 const empresas = ref([])
 const loadingEmpresas = ref(true)
@@ -64,6 +65,17 @@ function limpiarFormularioEdicion() {
 }
 
 watch(
+  () => props.createOpen,
+  (visible, wasVisible) => {
+    if (visible && !wasVisible) {
+      limpiarFormulario()
+      errorFormulario.value = ''
+      successMessage.value = ''
+    }
+  },
+)
+
+watch(
   () => props.cliente,
   (cliente) => {
     errorEdicion.value = ''
@@ -87,6 +99,16 @@ watch(
   },
   { immediate: true },
 )
+
+function cambiarModalCrear(visible) {
+  if (submitting.value && !visible) return
+  emit('update:createOpen', visible)
+  if (!visible) {
+    limpiarFormulario()
+    errorFormulario.value = ''
+    successMessage.value = ''
+  }
+}
 
 watch(modalEdicionVisible, (visible, wasVisible) => {
   if (!visible && wasVisible && props.cliente) {
@@ -156,9 +178,9 @@ async function submitCliente() {
   submitting.value = true
   try {
     const cliente = await registrarCliente(obtenerDatos(form), authStore.csrfToken)
-    successMessage.value = 'Cliente registrado correctamente.'
     limpiarFormulario()
     emit('created', cliente)
+    emit('update:createOpen', false)
   } catch (error) {
     errorFormulario.value = error?.status
       ? error.message
@@ -198,52 +220,63 @@ async function submitEdicion() {
 </script>
 
 <template>
-  <form class="form" @submit.prevent="submitCliente">
-    <label class="field company-field">
-      <span class="field__label">Empresa</span>
-      <select
-        v-model="form.empresa_id"
-        required
-        :disabled="submitting || loadingEmpresas || errorEmpresas !== '' || empresas.length === 0"
-      >
-        <option value="" disabled>Seleccione una empresa</option>
-        <option
-          v-for="empresa in empresas"
-          :key="empresa.empresa_id"
-          :value="empresa.empresa_id"
+  <AppModal
+    :model-value="createOpen"
+    title="Agregar cliente"
+    @update:model-value="cambiarModalCrear"
+  >
+    <form class="form" novalidate @submit.prevent="submitCliente">
+      <label class="field company-field">
+        <span class="field__label">Empresa</span>
+        <select
+          v-model="form.empresa_id"
+          required
+          :disabled="submitting || loadingEmpresas || errorEmpresas !== '' || empresas.length === 0"
         >
-          {{ empresa.razon_social }}
-        </option>
-      </select>
-    </label>
-    <p v-if="loadingEmpresas" class="form-message" role="status">Cargando empresas…</p>
-    <p v-else-if="errorEmpresas" class="form-message form-message--error" role="alert">
-      {{ errorEmpresas }}
-    </p>
-    <p v-else-if="empresas.length === 0" class="form-message" role="status">
-      No hay empresas disponibles.
-    </p>
-    <AppInput v-model="form.tipo_documento" label="Tipo de documento" placeholder="DNI, RUC, CE…" />
-    <AppInput v-model="form.numero_documento" label="Número de documento" placeholder="Número" />
-    <AppInput v-model="form.nombres" label="Nombres del cliente *" placeholder="Nombre o razón social" />
-    <AppInput v-model="form.telefono" label="Teléfono" type="tel" placeholder="Teléfono" />
-    <AppInput v-model="form.correo" label="Correo electrónico" type="email" placeholder="cliente@correo.com" />
-    <AppInput v-model="form.direccion" label="Dirección" placeholder="Dirección" />
-    <p v-if="errorFormulario" class="form-message form-message--error" role="alert">
-      {{ errorFormulario }}
-    </p>
-    <p v-if="successMessage" class="form-message form-message--success" role="status">
-      {{ successMessage }}
-    </p>
-    <div class="form-actions">
-      <AppButton
-        type="submit"
-        :disabled="submitting || loadingEmpresas || errorEmpresas !== '' || empresas.length === 0"
-      >
-        {{ submitting ? 'Guardando…' : 'Agregar cliente' }}
-      </AppButton>
-    </div>
-  </form>
+          <option value="" disabled>Seleccione una empresa</option>
+          <option
+            v-for="empresa in empresas"
+            :key="empresa.empresa_id"
+            :value="empresa.empresa_id"
+          >
+            {{ empresa.razon_social }}
+          </option>
+        </select>
+      </label>
+      <p v-if="loadingEmpresas" class="form-message" role="status">Cargando empresas…</p>
+      <p v-else-if="errorEmpresas" class="form-message form-message--error" role="alert">
+        {{ errorEmpresas }}
+      </p>
+      <p v-else-if="empresas.length === 0" class="form-message" role="status">
+        No hay empresas disponibles.
+      </p>
+      <AppInput v-model="form.tipo_documento" label="Tipo de documento" placeholder="DNI, RUC, CE…" />
+      <AppInput v-model="form.numero_documento" label="Número de documento" placeholder="Número" />
+      <AppInput v-model="form.nombres" label="Nombres del cliente *" placeholder="Nombre o razón social" />
+      <AppInput v-model="form.telefono" label="Teléfono" type="tel" placeholder="Teléfono" />
+      <AppInput v-model="form.correo" label="Correo electrónico" type="email" placeholder="cliente@correo.com" />
+      <AppInput v-model="form.direccion" label="Dirección" placeholder="Dirección" />
+      <p v-if="errorFormulario" class="form-message form-message--error" role="alert">
+        {{ errorFormulario }}
+      </p>
+      <div class="form-actions">
+        <AppButton
+          type="button"
+          variant="secondary"
+          :disabled="submitting"
+          @click="cambiarModalCrear(false)"
+        >
+          Cancelar
+        </AppButton>
+        <AppButton
+          type="submit"
+          :disabled="submitting || loadingEmpresas || errorEmpresas !== '' || empresas.length === 0"
+        >
+          {{ submitting ? 'Guardando…' : 'Agregar cliente' }}
+        </AppButton>
+      </div>
+    </form>
+  </AppModal>
 
   <AppModal v-model="modalEdicionVisible" title="Editar cliente">
     <form class="form edit-form" @submit.prevent="submitEdicion">
