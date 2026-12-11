@@ -21,7 +21,10 @@ final class ProductosController extends Controller
             return;
         }
 
-        if (!Permissions::canReadProductsForSales($user['rol_id'])) {
+        if (
+            !Permissions::canReadProductsForSales($user['rol_id'])
+            && !Permissions::canReadProductsForPurchases($user['rol_id'])
+        ) {
             $this->error('No tiene permiso para acceder a este módulo.', 403);
             return;
         }

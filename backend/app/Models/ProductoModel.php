@@ -17,7 +17,7 @@ final class ProductoModel
     public function getAll(int $empresaId): array
     {
         $statement = $this->connection->prepare(
-            'SELECT producto_id, nombre, precio_venta, stock, estado
+            'SELECT producto_id, nombre, precio_compra, precio_venta, stock, estado
              FROM productos
              WHERE empresa_id = :empresa_id
              ORDER BY nombre, producto_id'

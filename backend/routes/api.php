@@ -7,6 +7,8 @@ use App\Controllers\AuthController;
 use App\Controllers\VentasController;
 use App\Controllers\ClientesController;
 use App\Controllers\ProductosController;
+use App\Controllers\ComprasController;
+use App\Controllers\ProveedoresController;
 use App\Core\Router;
 
 $router = new Router();
@@ -16,6 +18,8 @@ $authController = new AuthController();
 $ventasController = new VentasController();
 $clientesController = new ClientesController();
 $productosController = new ProductosController();
+$comprasController = new ComprasController();
+$proveedoresController = new ProveedoresController();
 
 $router->get('/api/health', [$healthController, 'health']);
 $router->get('/api/test-db', [$healthController, 'testDatabase']);
@@ -33,5 +37,9 @@ $router->get('/api/ventas/{id}', [$ventasController, 'show']);
 $router->post('/api/ventas', [$ventasController, 'store']);
 $router->get('/api/clientes', [$clientesController, 'index']);
 $router->get('/api/productos', [$productosController, 'index']);
+$router->get('/api/compras', [$comprasController, 'index']);
+$router->get('/api/compras/{id}', [$comprasController, 'show']);
+$router->post('/api/compras', [$comprasController, 'store']);
+$router->get('/api/proveedores', [$proveedoresController, 'index']);
 
 return $router;

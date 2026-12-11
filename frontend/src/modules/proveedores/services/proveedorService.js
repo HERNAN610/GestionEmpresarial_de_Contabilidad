@@ -1,3 +1,5 @@
+import api from '../../../services/api'
+
 export function listarProveedores() {
-  throw new Error('listarProveedores aún no está implementado.')
+  return api.get('/proveedores').then((response) => response.data.proveedores)
 }

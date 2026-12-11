@@ -124,6 +124,24 @@ final class Permissions
             );
     }
 
+    public static function canReadProductsForPurchases(int $roleId): bool
+    {
+        return self::canAccessModule($roleId, 'productos')
+            || (
+                self::canAccessModule($roleId, 'compras')
+                && self::canWriteModule($roleId, 'compras')
+            );
+    }
+
+    public static function canReadProvidersForPurchases(int $roleId): bool
+    {
+        return self::canAccessModule($roleId, 'proveedores')
+            || (
+                self::canAccessModule($roleId, 'compras')
+                && self::canWriteModule($roleId, 'compras')
+            );
+    }
+
     public static function getAccessMode(int $roleId): string
     {
         if ($roleId === self::ADMIN_ROLE_ID) {
