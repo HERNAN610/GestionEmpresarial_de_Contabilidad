@@ -120,6 +120,11 @@ final class Permissions
         return self::canWriteModule($roleId, 'cuentas_cobrar');
     }
 
+    public static function canRegisterPayablePayments(int $roleId): bool
+    {
+        return self::canWriteModule($roleId, 'cuentas_pagar');
+    }
+
     public static function canReadProductsForSales(int $roleId): bool
     {
         return self::canAccessModule($roleId, 'productos')
